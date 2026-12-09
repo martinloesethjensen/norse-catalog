@@ -567,7 +567,7 @@ RECIPES = [
      ["classic", "tall", "refreshing", "iba-official"],
      ["Muddle mint with simple syrup and lime juice in a highball glass.", "Add rum and fill with crushed ice.", "Top with club soda and stir.", "Garnish with a mint sprig."],
      [ing("rum_white", "60ml"), ing("lime_juice", "22ml"), ing("simple_syrup", "15ml"), ing("fresh_mint", "10 leaves", prep="muddled"), ing("club_soda", "top")]),
-    ("Dark 'n' Stormy", "Dark rum and spicy ginger beer.", "highball", "build", "easy",
+    ("Stormy Highball", "Dark rum floated on spicy ginger beer.", "highball", "build", "easy",
      ["classic", "tall", "refreshing"],
      ["Fill a highball glass with ice.", "Add ginger beer.", "Float dark rum on top.", "Garnish with a lime wedge."],
      [ing("rum_dark", "50ml", prep="float"), ing("ginger_beer", "top"), ing("lime_wedge", "1")]),
@@ -919,7 +919,7 @@ RECIPES = [
      [ing("angostura_bitters", "45ml"), ing("orgeat", "22ml"), ing("lemon_juice", "22ml"), ing("whiskey_rye", "15ml")]),
 
     # ---------------- Additional classics (rum) ----------------
-    ("Bacardi Cocktail", "A pink, lime-forward Daiquiri variant.", "coupe", "shake", "easy",
+    ("Rum Grenadine Sour", "A pink, lime-forward Daiquiri variant.", "coupe", "shake", "easy",
      ["classic", "sour", "iba-official"],
      ["Shake all ingredients with ice.", "Double strain into a chilled coupe."],
      [ing("rum_white", "60ml"), ing("lime_juice", "22ml"), ing("grenadine", "10ml")]),
