@@ -9,9 +9,12 @@ the `github.io` address redirect to plain HTTP, which iOS App Transport Security
 ## Changing the catalog
 
 1. Edit `generate.py`.
-2. `python3 -m unittest discover -s tests -t . -v`
-3. `python3 -m catalog.build` — validates and writes `site/v1/` (hashed files + `manifest.json`).
+2. `make build` — validates and writes `site/v1/` (hashed files + `manifest.json`).
+3. `make check` — the tests, then the stale-`site/` check CI runs.
 4. Commit `generate.py` **and** `site/`, open a PR. CI fails if `site/` is stale or invalid.
+
+`make` lists every command. `make serve` serves `site/` locally, so the app repo can try
+an unpublished catalog with `make catalog CATALOG_URL=http://localhost:8000`.
 5. Merge → the `publish` workflow deploys to Pages. Apps pick it up on their next cold launch
    and apply it on the launch after that.
 
@@ -19,7 +22,7 @@ the `github.io` address redirect to plain HTTP, which iOS App Transport Security
 
 Content that passes validation but is wrong (typo, bad recipe):
 
-1. `git revert <bad commit>` on a branch, run `python3 -m catalog.build`, commit `site/`, PR, merge.
+1. `git revert <bad commit>` on a branch, run `make build`, commit `site/`, PR, merge.
 2. The build publishes a new manifest (new `generatedAt`) pointing at the reverted content;
    clients replace the bad catalog on their next refresh.
 
