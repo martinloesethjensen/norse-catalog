@@ -1,4 +1,10 @@
 name: check
+
+# Pull requests: the tests, and generate.py's catalog validates. Only catalog-release/* pull
+# requests (made by `make release` on the owner's machine) may change site/, and theirs must be
+# up to date and signed by a key in keys/trusted.txt.
+# main: red while generate.py has merged changes that aren't released yet, like the verb app's
+# data check; the owner clears it with `make release`. Pages keeps serving the last release.
 on:
   pull_request:
   push:
@@ -9,9 +15,23 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Tests, then site/ is up to date with generate.py
+      - run: pip install -r requirements.txt
+      - name: Tests, and generate.py's catalog validates
         run: make check PYTHON=python
+      - name: Only a release changes site/
+        if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'catalog-release/')
+        run: |
+          git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+          changed="$(git diff --name-only FETCH_HEAD HEAD -- site/)"
+          if [ -n "$changed" ]; then
+            echo "$changed"
+            echo "::error::site/ is written only by 'make release'. Commit generate.py alone; the owner releases it."
+            exit 1
+          fi
+      - name: Released (site/ up to date with generate.py, and signed)
+        if: github.event_name == 'push' || startsWith(github.head_ref, 'catalog-release/')
+        run: make status PYTHON=python
