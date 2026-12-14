@@ -1,0 +1,3 @@
+# Ed25519 public keys allowed to sign site/v1/manifest.json: one base64 raw 32-byte key per line.
+# `make keygen` appends yours. The list that really matters is CatalogConfig.signingKeys in the
+# apps; keep the two in step (see docs/signing.md).

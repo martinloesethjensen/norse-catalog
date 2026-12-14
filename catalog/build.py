@@ -6,9 +6,11 @@ last, so an interrupted build never points at files that don't exist.
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -88,17 +90,47 @@ def publish(taxonomy_bytes: bytes, recipes_bytes: bytes, site_v1: Path, now: dat
     return True
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python3 -m catalog.build")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true",
+                      help="build into a scratch copy of site/; exit 1 if site/ would change (unreleased changes)")
+    mode.add_argument("--out", type=Path,
+                      help="build into a copy of site/ at OUT (a preview), leaving site/ untouched")
+    args = parser.parse_args(argv)
+    site = REPO / "site"
+    if args.out:
+        out, real_site = args.out.resolve(), site.resolve()
+        if real_site.is_relative_to(out) or out.is_relative_to(real_site):
+            parser.error(f"--out {args.out} overlaps site/; pick a folder outside it, e.g. build/site")
+
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run([sys.executable, str(REPO / "generate.py"), tmp], check=True)
         taxonomy_bytes = (Path(tmp) / "taxonomy.json").read_bytes()
         recipes_bytes = (Path(tmp) / "recipes.json").read_bytes()
-    try:
-        changed = publish(taxonomy_bytes, recipes_bytes, REPO / "site" / "v1", datetime.now(timezone.utc))
-    except BuildError as exc:
-        print(exc, file=sys.stderr)
-        return 1
-    print("Published a new catalog version." if changed else "Catalog unchanged; site/ untouched.")
+
+    with tempfile.TemporaryDirectory() as scratch:
+        target = site
+        if args.check or args.out:
+            target = args.out if args.out else Path(scratch) / "site"
+            if target.exists():
+                shutil.rmtree(target)
+            shutil.copytree(site, target)
+        try:
+            changed = publish(taxonomy_bytes, recipes_bytes, target / "v1", datetime.now(timezone.utc))
+        except BuildError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+
+    if args.check:
+        if changed:
+            print("generate.py has changes that site/ doesn't have yet: run 'make release' to publish them.")
+            return 1
+        print("site/ is up to date with generate.py.")
+    elif args.out:
+        print(f"Built a preview in {args.out}" + ("" if changed else " (same content as site/)") + ".")
+    else:
+        print("Published a new catalog version." if changed else "Catalog unchanged; site/ untouched.")
     return 0
 
 

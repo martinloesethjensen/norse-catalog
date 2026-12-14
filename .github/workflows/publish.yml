@@ -1,7 +1,12 @@
 name: publish
+
+# Deploys site/ exactly as committed, and only when its manifest is signed by a key in
+# keys/trusted.txt: a release (`make release`) is the only thing that changes site/.
+# Merging a catalog change without releasing it deploys nothing; the apps keep the last release.
 on:
   push:
     branches: [main]
+    paths: ["site/**", "keys/**", ".github/workflows/publish.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,16 +22,13 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Unit tests
-        run: python -m unittest discover -s tests -t . -v
-      - name: Refuse to publish a stale site/
-        run: |
-          python -m catalog.build
-          test -z "$(git status --porcelain -- site/)"
+      - run: pip install -r requirements.txt
+      - name: Refuse to publish an unsigned manifest
+        run: make verify PYTHON=python
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
