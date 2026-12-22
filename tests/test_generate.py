@@ -1,4 +1,6 @@
+import json
 import unittest
+from unittest import mock
 
 import generate
 
@@ -24,6 +26,27 @@ def ingredient_names(recipe_name):
 
 def abv(recipe_name):
     return RECIPES[recipe_name]["flavorProfile"]["abv"]
+
+
+class RecipeIdTests(unittest.TestCase):
+    """The apps file a user's favourites, ratings, notes and photos under a recipe's id."""
+
+    def build(self, name, kept):
+        _, style_lookup = generate.build_taxonomy()
+        recipe = (name, "A drink.", "rocks", "stir", "easy", ["classic"], ["Stir."],
+                  [generate.ing("gin_london_dry", "60ml")])
+        with mock.patch.object(generate, "RECIPES", [recipe]), mock.patch.object(generate, "KEPT_IDS", kept):
+            return generate.build_recipes(style_lookup)
+
+    def test_a_renamed_recipe_keeps_the_id_it_was_published_with(self):
+        old_id = self.build("Old Name", {})[0]["id"]
+        renamed = self.build("New Name", {"New Name": old_id})
+        self.assertEqual(renamed[0]["id"], old_id)
+        self.assertNotIn("Old Name", json.dumps(renamed))
+
+    def test_a_kept_id_for_no_recipe_fails_the_build(self):
+        with self.assertRaisesRegex(AssertionError, "Misspelt Name"):
+            self.build("New Name", {"Misspelt Name": "8e8cc766-a738-5aa7-b0c5-07872048127c"})
 
 
 class AmountTests(unittest.TestCase):

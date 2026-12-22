@@ -17,6 +17,16 @@ best redirects, and iOS blocks any redirect that goes through plain HTTP.
    machine and opens a `catalog-release/<date>` PR. Merging that deploys to Pages. Apps pick it up
    on their next cold launch and apply it on the launch after that.
 
+### Ids must stay
+
+The apps keep a user's favourites, ratings, notes, photos and cabinet under catalog ids, so the
+build fails if an id in any version `site/v1` still holds is missing from the new catalog.
+
+- **Renaming a recipe** changes its id, because the id comes from the name. List it in `KEPT_IDS`
+  in `generate.py` as `"New name": "<old id>"`; the failing build prints the old id.
+- **Renaming a style, family or category:** change the display name and keep the slug.
+- **Removing something on purpose:** add `{"id": "...", "reason": "..."}` to `retired.json`.
+
 Between steps 3 and 4 the `check` job on `main` is red: merged but not released. See
 [`docs/signing.md`](docs/signing.md) for the whole flow, first-time key setup and key rotation.
 
@@ -28,6 +38,8 @@ key), so the app repo can try it with `make catalog CATALOG_URL=http://localhost
 Content that passes validation but is wrong (typo, bad recipe):
 
 1. `git revert <bad commit>` on a branch, PR, merge, then `make release` and merge the release PR.
+   If the bad commit added recipes or styles that were already released, list their ids in
+   `retired.json`, or the build refuses to drop them.
 2. The release publishes a new manifest (new `generatedAt`) pointing at the reverted content;
    clients replace the bad catalog on their next refresh.
 
@@ -38,4 +50,5 @@ CDN-cached manifest never points at a missing file.
 
 - `manifest.json` schema is fixed for `/v1/`; breaking changes go to `/v2/`.
 - Hashed files are immutable once published.
+- A published id stays, unless `retired.json` says why it went.
 - Everything published has passed `catalog/validate.py` and is signed by the owner's key.

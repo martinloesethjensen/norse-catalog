@@ -17,11 +17,13 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+from catalog import stable_ids
 from catalog.validate import MAX_FILE_BYTES, validate
 
 SCHEMA_VERSION = 1
 KEEP_VERSIONS = 3
 REPO = Path(__file__).resolve().parent.parent
+RETIRED_FILE = REPO / "retired.json"
 HASHED_FILE = re.compile(r"^(taxonomy|recipes)\.[0-9a-f]{8}\.json$")
 
 
@@ -37,7 +39,15 @@ def _write_json(path: Path, obj) -> None:
     path.write_text(json.dumps(obj, indent=2) + "\n", encoding="utf-8")
 
 
-def publish(taxonomy_bytes: bytes, recipes_bytes: bytes, site_v1: Path, now: datetime) -> bool:
+def load_retired(path: Path) -> dict:
+    try:
+        return stable_ids.load_retired(path)
+    except (OSError, ValueError) as exc:
+        raise BuildError(str(exc)) from exc
+
+
+def publish(taxonomy_bytes: bytes, recipes_bytes: bytes, site_v1: Path, now: datetime,
+            retired: dict | None = None) -> bool:
     for name, data in (("taxonomy", taxonomy_bytes), ("recipes", recipes_bytes)):
         if len(data) > MAX_FILE_BYTES:
             raise BuildError(f"{name}.json is {len(data)} bytes; the limit is {MAX_FILE_BYTES}")
@@ -49,6 +59,12 @@ def publish(taxonomy_bytes: bytes, recipes_bytes: bytes, site_v1: Path, now: dat
     errors = validate(taxonomy, recipes)
     if errors:
         raise BuildError("validation failed:\n" + "\n".join(errors))
+    try:
+        lost = stable_ids.check(site_v1, taxonomy, recipes, retired or {})
+    except ValueError as exc:
+        raise BuildError(str(exc)) from exc
+    if lost:
+        raise BuildError("published ids must stay:\n" + "\n".join(lost))
 
     tax_sha, rec_sha = _sha256(taxonomy_bytes), _sha256(recipes_bytes)
     content_version = _sha256((tax_sha + rec_sha).encode("ascii"))[:8]
@@ -81,12 +97,12 @@ def publish(taxonomy_bytes: bytes, recipes_bytes: bytes, site_v1: Path, now: dat
     history = [m for m in history if m["contentVersion"] != content_version]
     history = [manifest] + history[: KEEP_VERSIONS - 1]
     keep = {m[k]["path"] for m in history for k in ("taxonomy", "recipes")}
+    _write_json(history_path, history)
+    _write_json(site_v1 / "manifest.json", manifest)
+    # Prune last, so an interrupted build never leaves history.json naming a missing file.
     for path in site_v1.iterdir():
         if HASHED_FILE.match(path.name) and path.name not in keep:
             path.unlink()
-
-    _write_json(history_path, history)
-    _write_json(site_v1 / "manifest.json", manifest)
     return True
 
 
@@ -117,7 +133,8 @@ def main(argv: list[str] | None = None) -> int:
                 shutil.rmtree(target)
             shutil.copytree(site, target)
         try:
-            changed = publish(taxonomy_bytes, recipes_bytes, target / "v1", datetime.now(timezone.utc))
+            changed = publish(taxonomy_bytes, recipes_bytes, target / "v1", datetime.now(timezone.utc),
+                              load_retired(RETIRED_FILE))
         except BuildError as exc:
             print(exc, file=sys.stderr)
             return 1

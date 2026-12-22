@@ -23,3 +23,5 @@
 4. **`/v1/` is a contract with shipped apps.** New fields must be additive and optional (old apps ignore
    unknown keys); a breaking change needs `/v2/`. New `unit` values must also be added to the app's
    `IngredientUnit` before the app can show them structured (older apps fall back to `amount`).
+5. **Never lose a published id.** Users' data is filed under it. A renamed recipe goes in `KEPT_IDS`
+   (`generate.py`); don't add to `retired.json` just to make the build pass (README, "Ids must stay").
