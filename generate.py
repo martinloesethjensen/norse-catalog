@@ -373,6 +373,12 @@ TAXONOMY = [
 # ---------------------------------------------------------------------------
 
 
+# The apps file a user's favourites, ratings, notes and photos under a recipe's id, and the id
+# comes from its name. So list a renamed recipe here, {"New name": "the id it was published with"}.
+# The id rather than the old name, so a name dropped for good (a trademark) stays out of the repo.
+KEPT_IDS = {}
+
+
 def ing(slug, amount, prep=None, optional=False, sub=None):
     return (slug, amount, prep, optional, sub)
 
@@ -1338,10 +1344,12 @@ DIFFICULTY_MAP = {"easy": "easy", "medium": "medium", "advanced": "advanced"}
 def build_recipes(style_lookup):
     recipes_json = []
     seen_names = set()
+    unused = set(KEPT_IDS) - {recipe[0] for recipe in RECIPES}
+    assert not unused, f"KEPT_IDS names no recipe: {sorted(unused)}"
     for (name, desc, glass, method, difficulty, tags, steps, ingredients) in RECIPES:
         assert name not in seen_names, f"duplicate recipe name {name}"
         seen_names.add(name)
-        recipe_id = uid("recipe:" + name)
+        recipe_id = KEPT_IDS.get(name) or uid("recipe:" + name)
         ingredient_objs = []
         profile_inputs = []
         for (slug, amount, prep, optional, sub) in ingredients:
